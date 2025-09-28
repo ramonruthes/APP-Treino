@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+  <meta name="theme-color" content="#0f1220"/>
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Treino • PWA Tracker</title>
+  <style>
+    :root{
+      --bg:#0f1220; --card:#171a2b; --muted:#9aa3b2; --text:#eef1f6;
+      --accent:#7cc5ff; --ok:#39d98a; --warn:#ffd166; --border:rgba(255,255,255,.10);
+    }
+    html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Helvetica Neue",Arial,sans-serif;margin:0}
+    header{position:sticky;top:0;background:linear-gradient(180deg,rgba(23,26,43,.98),rgba(23,26,43,.92));backdrop-filter:blur(6px);z-index:5}
+    .bar{display:flex;gap:.6rem;align-items:center;padding:.8rem .9rem;max-width:920px;margin:0 auto}
+    .bar h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.2px}
+    .bar small{color:var(--muted);margin-left:auto}
+    .wrap{max-width:920px;margin:0 auto;padding:1rem .9rem 5.5rem}
+    .card{background:var(--card);border-radius:14px;padding:1rem;margin:.7rem 0;box-shadow:0 1px 0 rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.18)}
+    .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+    select, input, button, textarea{font:inherit;border-radius:10px;border:1px solid var(--border);background:#0f1220;color:var(--text);padding:.65rem .75rem}
+    input[type="number"]{text-align:center}
+    button{cursor:pointer}
+    button.primary{background:linear-gradient(180deg,#1a6fff,#0d58d1);border:none}
+    button.ghost{background:transparent;border:1px solid var(--border)}
+    .grid{display:grid;grid-template-columns:1fr auto auto auto;gap:.4rem .5rem;align-items:center}
+    .grid div.head{color:var(--muted);font-size:.85rem}
+    .list{display:flex;flex-direction:column;gap:.5rem}
+    .item{display:flex;justify-content:space-between;align-items:center;background:#0f1220;border:1px solid var(--border);border-radius:12px;padding:.55rem .6rem}
+    .tiny{font-size:.8rem;color:var(--muted)}
+    .pill{font-size:.8rem;padding:.25rem .55rem;border-radius:99px;border:1px solid var(--border);color:var(--muted)}
+    .badge{font-size:.78rem;background:rgba(124,197,255,.14);border:1px solid rgba(124,197,255,.4);color:#bfe4ff;border-radius:999px;padding:.2rem .5rem}
+    .footer{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(0deg,rgba(23,26,43,1),rgba(23,26,43,.96));padding:.6rem;border-top:1px solid var(--border)}
+    .tabs{display:flex;gap:.4rem;justify-content:space-around}
+    .tab{flex:1;text-align:center;padding:.55rem;border-radius:10px;background:#0f1220;border:1px solid var(--border)}
+    .tab.active{background:linear-gradient(180deg,#1a6fff,#0d58d1);border:none}
+    .kpi{display:flex;gap:1rem;flex-wrap:wrap}
+    .kpi .box{flex:1 1 120px;background:#0f1220;border:1px solid var(--border);border-radius:12px;padding:.8rem}
+    .box b{display:block;font-size:1.05rem;margin-bottom:.1rem}
+    .hr{height:1px;background:rgba(255,255,255,.08);margin:.6rem 0}
+    .quickpad{display:flex;gap:.4rem;flex-wrap:wrap}
+    .chip{display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .6rem;background:#0f1220;border:1px solid var(--border);border-radius:999px;font-size:.85rem}
+    canvas{width:100%;height:280px;background:#0f1220;border:1px solid var(--border);border-radius:12px}
+    .hint{color:#ffe3a3;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.36);padding:.45rem .6rem;border-radius:10px}
+    @media (max-width:540px){ .grid{grid-template-columns:1fr auto auto auto} }
+  </style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Treino • PWA Tracker</h1>
+    <small id="today"></small>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <select id="planSelect"></select>
+      <div class="pill" id="weeks">Semanas ativas: 0</div>
+      <div class="pill" id="sessions">Sessões: 0</div>
+    </div>
+    <div class="kpi" style="margin-top:.8rem">
+      <div class="box"><b id="streak">0</b><span class="tiny">Dias de sequência</span></div>
+      <div class="box"><b id="vol">0</b><span class="tiny">Volume total (kg)</span></div>
+      <div class="box"><b id="best">0</b><span class="tiny">Melhor 1× (kg)</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="log-card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row" style="gap:.5rem">
+        <span class="badge">Registrar treino</span>
+        <span class="tiny">Toque nas "chips" para preencher rápido</span>
+      </div>
+      <button class="ghost" id="btnClearForm">Limpar</button>
+    </div>
+
+    <div class="row" style="margin-top:.6rem">
+      <select id="session"></select>
+      <input id="date" type="date"/>
+      <button class="primary" id="btnAddSet">+ Série livre</button>
+    </div>
+
+    <div class="hint" style="margin:.6rem 0">
+      Dica: toque num exercício do plano para gerar as séries automaticamente. Use as chips abaixo para inserir valores rápidos.
+    </div>
+
+    <div class="quickpad" id="quickpad">
+      <!-- dynamically filled with common reps & weights -->
+    </div>
+
+    <div id="sets" class="card" style="background:#0f1220;margin:.7rem 0"></div>
+
+    <div class="row">
+      <textarea id="notes" placeholder="Observações (opcional)" style="flex:1;min-height:70px"></textarea>
+    </div>
+
+    <div class="row" style="margin-top:.7rem">
+      <button class="primary" id="btnSave">Salvar treino</button>
+      <button class="ghost" id="btnExport">Exportar (.json)</button>
+      <button class="ghost" id="btnCSV">Exportar (.csv)</button>
+      <input type="file" id="importFile" accept=".json" style="display:none"/>
+      <button class="ghost" id="btnImport">Importar</button>
+    </div>
+  </div>
+
+  <div class="card" id="chart-card">
+    <div class="row" style="justify-content:space-between">
+      <span class="badge">Gráfico de progressão</span>
+      <div class="row">
+        <select id="exerciseForChart"></select>
+        <select id="metricForChart">
+          <option value="top_weight">Maior carga (kg)</option>
+          <option value="top_volume">Maior volume da sessão (kg)</option>
+          <option value="e1rm">e1RM (Brzycki)</option>
+        </select>
+      </div>
+    </div>
+    <canvas id="chart" width="900" height="280"></canvas>
+  </div>
+
+  <div class="card" id="history-card">
+    <div class="row" style="justify-content:space-between">
+      <span class="badge">Histórico</span>
+      <select id="filterExercise"><option value="">Filtrar por exercício</option></select>
+    </div>
+    <div class="list" id="history"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="badge">Plano (toque para adicionar séries)</span>
+      <div class="row">
+        <button class="ghost" id="btnResetPlan">Plano padrão</button>
+        <button class="ghost" id="btnAddPlan">Novo plano</button>
+      </div>
+    </div>
+    <div id="plan"></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="tabs">
+    <button class="tab active" id="tabLog">Registrar</button>
+    <button class="tab" id="tabChart">Gráfico</button>
+    <button class="tab" id="tabHist">Histórico</button>
+    <button class="tab" id="tabPlan">Plano</button>
+  </div>
+</footer>
+
+<script>
+// ---------- PWA ---------- //
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+// ---------- DATA ---------- //
+const defaultAlpha = {
+  name:"Alpha Push–Pull",
+  sessions:{
+    "Push 1":[
+      {name:"Corrida (min)", target:"20", isRun:true},
+      {name:"Chest Press (máq.)", sets:2, reps:8},
+      {name:"Shoulder Press (máq.)", sets:3, reps:10},
+      {name:"Hack Squat (máq.)", sets:3, reps:10},
+      {name:"Triceps Pushdown (máq.)", sets:3, reps:10},
+      {name:"Abdominal Crunch Lateral", sets:3, reps:10}
+    ],
+    "Pull 1":[
+      {name:"Corrida (min)", target:"20", isRun:true},
+      {name:"Pull-ups Assist. (aberta)", sets:2, reps:8},
+      {name:"Remada Apoiada (reversa)", sets:2, reps:8},
+      {name:"Hiperextensões", sets:2, reps:8},
+      {name:"Reverse Butterfly (aberta)", sets:3, reps:10},
+      {name:"Elevação Lateral (máq.)", sets:2, reps:10}
+    ],
+    "Push 2":[
+      {name:"Corrida (min)", target:"20", isRun:true},
+      {name:"Incline Chest Press (máq.)", sets:2, reps:10},
+      {name:"Chest Press (peg. aberta)", sets:2, reps:12},
+      {name:"Dips Assistidos", sets:3, reps:10},
+      {name:"Triceps Pushdown (máq.)", sets:3, reps:12},
+      {name:"Abdominal Crunch Lateral", sets:3, reps:12}
+    ],
+    "Pull 2":[
+      {name:"Corrida (min)", target:"20", isRun:true},
+      {name:"Remada Apoiada (reversa)", sets:2, reps:6},
+      {name:"Hiperextensões", sets:2, reps:10},
+      {name:"Rosca Scott (máq.)", sets:3, reps:10},
+      {name:"Reverse Butterfly (fechada)", sets:2, reps:12},
+      {name:"Elevação Lateral (máq.)", sets:2, reps:12}
+    ]
+  }
+};
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, fb){ try{ return JSON.parse(localStorage.getItem(k)) ?? fb }catch(e){ return fb } },
+  set(k, v){ localStorage.setItem(k, JSON.stringify(v)) }
+};
+
+// ---------- ELEMENTS ---------- //
+const todayEl = $("#today"), planEl = $("#plan"), setsEl = $("#sets");
+const sessionSel = $("#session"), dateEl = $("#date"), notesEl = $("#notes");
+const weeksEl = $("#weeks"), sessionsEl = $("#sessions"), streakEl = $("#streak");
+const volEl = $("#vol"), bestEl = $("#best");
+const filterExercise = $("#filterExercise"), historyEl = $("#history");
+const exerciseForChart = $("#exerciseForChart"), metricForChart = $("#metricForChart");
+const planSelect = $("#planSelect");
+
+// ---------- INIT ---------- //
+function init(){
+  todayEl.textContent = new Date().toLocaleDateString();
+  dateEl.valueAsDate = new Date();
+
+  // Plans (multiple)
+  const plans = store.get('plans', [defaultAlpha]);
+  store.set('plans', plans);
+  rebuildPlanSelector();
+
+  // default selected plan
+  if(!store.get('selectedPlanName', null)){
+    store.set('selectedPlanName', plans[0].name);
+  }
+  planSelect.value = store.get('selectedPlanName', plans[0].name);
+
+  rebuildSessionSelector();
+  renderPlan();
+  buildSetRows();
+  buildExerciseFilter();
+  renderHistory();
+  refreshKPIs();
+  rebuildExerciseForChart();
+  drawChart();
+
+  // Tabs
+  $("#tabLog").onclick=()=>document.querySelector("#log-card").scrollIntoView({behavior:'smooth'});
+  $("#tabChart").onclick=()=>document.querySelector("#chart-card").scrollIntoView({behavior:'smooth'});
+  $("#tabHist").onclick=()=>document.querySelector("#history-card").scrollIntoView({behavior:'smooth'});
+  $("#tabPlan").onclick=()=>planEl.scrollIntoView({behavior:'smooth'});
+}
+window.addEventListener('load', init);
+
+// ---------- Plan Helpers ---------- //
+function getPlans(){ return store.get('plans', [defaultAlpha]) }
+function getPlan(){ const n=store.get('selectedPlanName', defaultAlpha.name); return getPlans().find(p=>p.name===n) || defaultAlpha }
+function setPlan(p){ const plans=getPlans(); const idx=plans.findIndex(x=>x.name===p.name); if(idx>=0) plans[idx]=p; else plans.push(p); store.set('plans', plans) }
+function rebuildPlanSelector(){
+  const opts = getPlans().map(p=>`<option>${p.name}</option>`).join('');
+  planSelect.innerHTML = opts;
+  planSelect.onchange = ()=>{
+    store.set('selectedPlanName', planSelect.value);
+    rebuildSessionSelector();
+    renderPlan(); buildSetRows(); buildExerciseFilter(); rebuildExerciseForChart(); drawChart();
+  };
+}
+function rebuildSessionSelector(){
+  const p = getPlan();
+  sessionSel.innerHTML = Object.keys(p.sessions).map(s=>`<option>${s}</option>`).join('');
+}
+
+// ---------- Build UI ---------- //
+function renderPlan(){
+  const p = getPlan();
+  planEl.innerHTML = "";
+  Object.entries(p.sessions).forEach(([sess, arr])=>{
+    const card = document.createElement('div');
+    card.className='card';
+    const head = document.createElement('div');
+    head.className='row';
+    head.style.justifyContent='space-between';
+    head.innerHTML = `<strong>${sess}</strong><span class="tiny">toque no exercício para gerar séries</span>`;
+    card.appendChild(head);
+
+    const grid = document.createElement('div');
+    grid.className='grid';
+    grid.innerHTML = `
+      <div class="head">Exercício</div>
+      <div class="head">Séries</div>
+      <div class="head">Reps</div>
+      <div class="head">+Sets</div>`;
+
+    arr.forEach(ex=>{
+      const row = document.createElement('div'); row.style.display='contents';
+      grid.appendChild(cell(ex.name));
+      grid.appendChild(cell(ex.sets ?? '-', 'center'));
+      grid.appendChild(cell(ex.reps ?? (ex.target || '-'), 'center'));
+      const btn = document.createElement('button');
+      btn.className='ghost';
+      btn.textContent = "+";
+      btn.onclick = ()=> addExerciseSets(ex);
+      grid.appendChild(btn);
+    });
+
+    card.appendChild(grid);
+    planEl.appendChild(card);
+  });
+}
+function cell(text, align='left'){ const d=document.createElement('div'); d.style.textAlign=align; d.textContent=text; return d }
+
+function buildSetRows(){
+  setsEl.innerHTML='';
+  const sess = sessionSel.value;
+  const p = getPlan();
+  (p.sessions[sess]||[]).forEach(ex=> addExerciseSets(ex, true));
+}
+function addExerciseSets(ex, silent=false){
+  if(ex.isRun){ addRunRow(ex.name, ex.target||"20"); return; }
+  const n = ex.sets || 1;
+  for(let i=0;i<n;i++) addSetRow(ex.name, ex.reps||"");
+  if(!silent) scrollIntoViewSmooth(setsEl);
+}
+
+// Fast-entry pad
+const quickWeights = [10,12.5,15,17.5,20,25,30,35,40,50];
+const quickReps = [6,8,10,12,15];
+function buildQuickPad(){
+  const qp = $("#quickpad");
+  qp.innerHTML = "";
+  const titleW = document.createElement('div'); titleW.className='tiny'; titleW.textContent="Pesos rápidos (kg):"; qp.appendChild(titleW);
+  quickWeights.forEach(w=>{
+    const c=document.createElement('button'); c.className='chip'; c.textContent=w;
+    c.onclick=()=> applyQuick('weight', w); qp.appendChild(c);
+  });
+  const titleR = document.createElement('div'); titleR.className='tiny'; titleR.style.marginTop='.4rem'; titleR.textContent="Repetições rápidas:"; qp.appendChild(titleR);
+  quickReps.forEach(r=>{
+    const c=document.createElement('button'); c.className='chip'; c.textContent=r;
+    c.onclick=()=> applyQuick('reps', r); qp.appendChild(c);
+  });
+}
+buildQuickPad();
+
+function applyQuick(field, value){
+  // Apply to the last focused numeric input, else to the last set row
+  const active = document.activeElement && document.activeElement.tagName==='INPUT' ? document.activeElement : null;
+  if(active){ active.value = value; return; }
+  const last = setsEl.querySelector('.item:last-of-type input' + (field==='weight' ? '[placeholder="kg"]' : '[placeholder="reps"]'));
+  if(last){ last.value = value; }
+}
+
+function addRunRow(name, target='20'){
+  const row = document.createElement('div');
+  row.className='item';
+  row.innerHTML = `
+    <div><strong>${name}</strong><div class="tiny">Alvo: ${target} min</div></div>
+    <div class="row">
+      <input type="number" min="0" step="1" placeholder="min" style="width:90px"/>
+      <button class="ghost">×</button>
+    </div>`;
+  row.querySelector('button').onclick=()=>row.remove();
+  setsEl.appendChild(row);
+}
+function addSetRow(name, targetReps=''){
+  const last = lastEntryFor(name);
+  const row = document.createElement('div');
+  row.className='item';
+  row.innerHTML = `
+    <div><strong>${name}</strong><div class="tiny">Alvo: ${targetReps||'-'} • Últ: ${ last ? (last.weight+'kg×'+last.reps) : '-' }</div></div>
+    <div class="row">
+      <input type="number" min="0" step="0.5" placeholder="kg" style="width:80px" value="${ last? last.weight:'' }"/>
+      <input type="number" min="0" step="1" placeholder="reps" style="width:70px" value="${ last? last.reps:'' }"/>
+      <button class="ghost">×</button>
+    </div>`;
+  row.querySelector('button').onclick=()=>row.remove();
+  setsEl.appendChild(row);
+}
+
+function lastEntryFor(exName){
+  const logs = store.get('logs', []);
+  for(let i=logs.length-1;i>=0;i--){
+    const matches = logs[i].sets.filter(s=>s.name===exName && !s.isRun && s.weight!=null);
+    if(matches.length){ return matches[matches.length-1] }
+  }
+  return null;
+}
+
+// ---------- History & KPIs ---------- //
+function renderHistory(){
+  const logs = store.get('logs', []);
+  const f = filterExercise.value;
+  historyEl.innerHTML = '';
+
+  const filtered = f? logs.filter(l=>l.sets.some(s=>s.name===f)) : logs;
+  filtered.slice().reverse().forEach(log=>{
+    const div = document.createElement('div');
+    div.className='item';
+    const totalVol = log.sets.reduce((a,s)=> a + (s.weight||0)*(s.reps||0), 0);
+    div.innerHTML = `
+      <div>
+        <strong>${log.session}</strong>
+        <div class="tiny">${new Date(log.date).toLocaleDateString()} • ${log.sets.length} séries • Vol: ${Math.round(totalVol)} kg</div>
+      </div>
+      <button class="ghost">Ver</button>`;
+    div.querySelector('button').onclick = ()=> alert(detailText(log));
+    historyEl.appendChild(div);
+  });
+}
+function detailText(log){
+  let t = `${log.session} — ${new Date(log.date).toLocaleDateString()}\n`;
+  log.sets.forEach(s=>{
+    if(s.isRun){ t+= `• ${s.name}: ${s.minutes||0} min\n`}
+    else { t+= `• ${s.name}: ${s.weight||0} kg × ${s.reps||0}\n`}
+  });
+  if(log.notes){ t += `\nObs.: ${log.notes}`}
+  return t;
+}
+function refreshKPIs(){
+  const logs = store.get('logs', []);
+  sessionsEl.textContent = `Sessões: ${logs.length}`;
+
+  const weeks = new Set(logs.map(l=>{
+    const d=new Date(l.date); const onejan=new Date(d.getFullYear(),0,1);
+    const week=Math.floor((((d-onejan)/86400000)+onejan.getDay()+1)/7);
+    return `${d.getFullYear()}-W${week}`
+  }));
+  weeksEl.textContent = `Semanas ativas: ${weeks.size}`;
+
+  const days = new Set(logs.map(l=> new Date(new Date(l.date).toDateString()).getTime()));
+  let streak=0; let cur = new Date(new Date().toDateString()).getTime();
+  while(days.has(cur)){ streak++; cur -= 86400000 }
+  streakEl.textContent = streak;
+
+  let totalVol=0, best=0;
+  logs.forEach(l=>l.sets.forEach(s=>{
+    if(!s.isRun){ const v=(s.weight||0)*(s.reps||0); totalVol+=v; if(s.weight>best) best=s.weight }
+  }));
+  volEl.textContent = Math.round(totalVol);
+  bestEl.textContent = best;
+}
+
+// ---------- Chart ---------- //
+function rebuildExerciseForChart(){
+  const names = new Set();
+  const plan = getPlan();
+  Object.values(plan.sessions).flat().forEach(ex=> !ex.isRun && names.add(ex.name));
+  exerciseForChart.innerHTML = Array.from(names).map(n=>`<option>${n}</option>`).join('');
+}
+metricForChart.onchange = drawChart;
+exerciseForChart.onchange = drawChart;
+function drawChart(){
+  const canvas = $("#chart");
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const ex = exerciseForChart.value;
+  if(!ex){ return }
+
+  const logs = store.get('logs', []);
+  const points = [];
+  logs.forEach(l=>{
+    let topW = 0, topVol=0, e1rm=0;
+    l.sets.filter(s=>s.name===ex && !s.isRun).forEach(s=>{
+      const vol = (s.weight||0)*(s.reps||0);
+      topVol = Math.max(topVol, vol);
+      topW = Math.max(topW, s.weight||0);
+      const est = (s.weight||0) * (36/ (37-(s.reps||1))); // Brzycki
+      e1rm = Math.max(e1rm, est);
+    });
+    const metric = metricForChart.value==='top_weight'? topW
+                 : metricForChart.value==='top_volume'? topVol
+                 : e1rm;
+    if(metric>0) points.push({x:new Date(l.date), y:metric});
+  });
+
+  points.sort((a,b)=>a.x-b.x);
+  if(!points.length){
+    ctx.fillStyle = "#9aa3b2"; ctx.fillText("Sem dados para o exercício selecionado.", 20, 30);
+    return;
+  }
+
+  // padding
+  const pad = {l:40, r:10, t:15, b:30};
+  const xs = points.map(p=>p.x.getTime());
+  const ys = points.map(p=>p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(1, maxX-minX);
+  const spanY = Math.max(1, maxY-minY);
+
+  function sx(t){ return pad.l + ( (t-minX)/spanX ) * (canvas.width - pad.l - pad.r) }
+  function sy(v){ return canvas.height - pad.b - ( (v-minY)/spanY ) * (canvas.height - pad.t - pad.b) }
+
+  // axes
+  ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, canvas.height-pad.b); ctx.lineTo(canvas.width-pad.r, canvas.height-pad.b); ctx.stroke();
+
+  // labels
+  ctx.fillStyle="#9aa3b2"; ctx.font="12px system-ui";
+  ctx.fillText(formatMetric(metricForChart.value), pad.l, 12);
+  ctx.fillText(new Date(minX).toLocaleDateString(), pad.l, canvas.height-8);
+  ctx.fillText(new Date(maxX).toLocaleDateString(), canvas.width-100, canvas.height-8);
+
+  // line
+  ctx.lineWidth=2; ctx.strokeStyle="#7cc5ff";
+  ctx.beginPath();
+  points.forEach((p,i)=>{
+    const x=sx(p.x.getTime()), y=sy(p.y);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // dots
+  ctx.fillStyle="#bfe4ff";
+  points.forEach(p=>{
+    const x=sx(p.x.getTime()), y=sy(p.y);
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+  });
+}
+function formatMetric(m){
+  return m==='top_weight' ? "Maior carga (kg)" : m==='top_volume' ? "Maior volume da sessão (kg)" : "e1RM (kg)";
+}
+
+// ---------- Events ---------- //
+$("#btnAddSet").onclick = ()=> addSetRow("Série livre","");
+$("#btnClearForm").onclick = ()=> { setsEl.innerHTML=''; notesEl.value=''; }
+$("#btnResetPlan").onclick = ()=> { if(confirm("Restaurar plano padrão Alpha?")){ const plans=getPlans(); const idx=plans.findIndex(p=>p.name===defaultAlpha.name); if(idx>=0) plans[idx]=defaultAlpha; else plans.push(defaultAlpha); store.set('plans', plans); planSelect.value=defaultAlpha.name; store.set('selectedPlanName', defaultAlpha.name); rebuildSessionSelector(); renderPlan(); buildSetRows(); buildExerciseFilter(); rebuildExerciseForChart(); drawChart(); } };
+$("#btnAddPlan").onclick = ()=> {
+  const name = prompt("Nome do novo plano:", "Meu Plano");
+  if(!name) return;
+  const plan = {name, sessions: {"Sessão A":[{name:"Exemplo Supino", sets:3, reps:8}], "Sessão B":[{name:"Exemplo Remada", sets:3, reps:10}]}};
+  const plans = getPlans(); plans.push(plan); store.set('plans', plans);
+  rebuildPlanSelector(); planSelect.value=name; store.set('selectedPlanName', name);
+  rebuildSessionSelector(); renderPlan(); buildSetRows(); buildExerciseFilter(); rebuildExerciseForChart(); drawChart();
+};
+
+sessionSel.onchange = ()=> buildSetRows();
+filterExercise.onchange = renderHistory;
+planSelect.onchange = ()=> { store.set('selectedPlanName', planSelect.value); rebuildSessionSelector(); renderPlan(); buildSetRows(); buildExerciseFilter(); rebuildExerciseForChart(); drawChart(); }
+
+$("#btnSave").onclick = ()=> {
+  const date = dateEl.value ? new Date(dateEl.value) : new Date();
+  const session = sessionSel.value;
+  const sets = [];
+  setsEl.querySelectorAll('.item').forEach(item=>{
+    const name = item.querySelector('strong').textContent;
+    const inputs = item.querySelectorAll('input');
+    if(inputs.length===1){ // run
+      const minutes = Number(inputs[0].value||0);
+      sets.push({isRun:true,name,minutes});
+    } else {
+      const weight = Number(inputs[0].value||0);
+      const reps = Number(inputs[1].value||0);
+      if(weight>0 && reps>0) sets.push({name,weight,reps});
+    }
+  });
+  if(!sets.length){ alert("Adicione ao menos uma série com peso e reps."); return }
+  const log = {date:date.toISOString(), session, notes:notesEl.value.trim(), sets, plan:getPlan().name};
+  const logs = store.get('logs', []); logs.push(log); store.set('logs', logs);
+  renderHistory(); refreshKPIs(); rebuildExerciseForChart(); drawChart();
+  alert("Treino salvo! 🎉");
+  $("#btnClearForm").click();
+};
+
+$("#btnExport").onclick = ()=>{
+  const data = { meta:{app:"pwa-treino", version:1}, plans:getPlans(), selectedPlan: getPlan().name, logs:store.get('logs',[]) };
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  download(URL.createObjectURL(blob),"treinos.json");
+};
+$("#btnCSV").onclick = ()=>{
+  const logs = store.get('logs',[]);
+  const rows = [["date","plan","session","exercise","is_run","minutes","weight","reps"]];
+  logs.forEach(l=> l.sets.forEach(s=> rows.push([l.date,l.plan||"",l.session,s.name, s.isRun?1:0, s.minutes||"", s.weight||"", s.reps||""])));
+  const csv = rows.map(r=>r.map(v=> `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv],{type:'text/csv'});
+  download(URL.createObjectURL(blob),"treinos.csv");
+};
+$("#btnImport").onclick = ()=> $("#importFile").click();
+$("#importFile").addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const data = JSON.parse(await file.text());
+    if(Array.isArray(data.plans)) store.set('plans', data.plans);
+    if(data.selectedPlan) store.set('selectedPlanName', data.selectedPlan);
+    if(Array.isArray(data.logs)) store.set('logs', data.logs);
+    rebuildPlanSelector(); rebuildSessionSelector(); renderPlan(); buildSetRows(); buildExerciseFilter(); renderHistory(); refreshKPIs(); rebuildExerciseForChart(); drawChart();
+    alert("Importado com sucesso!");
+  }catch(err){ alert("Arquivo inválido.") }
+  e.target.value="";
+});
+
+function download(url, filename){
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+function buildExerciseFilter(){
+  const p = getPlan(); const names = new Set();
+  Object.values(p.sessions).flat().forEach(ex=> names.add(ex.name));
+  filterExercise.innerHTML = `<option value="">Filtrar por exercício</option>` + Array.from(names).map(n=>`<option>${n}</option>`).join('');
+}
+function scrollIntoViewSmooth(el){ el.scrollIntoView({behavior:'smooth',block:'start'}) }
+
+// Quick focus: tap on item to focus weight input
+setsEl.addEventListener('click', e=>{
+  const item = e.target.closest('.item'); if(!item) return;
+  const w = item.querySelector('input[placeholder="kg"]'); if(w) w.focus();
+});
+
+</script>
+</body>
+</html>

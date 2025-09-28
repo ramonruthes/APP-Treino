@@ -1,0 +1,16 @@
+{
+  "name": "Treino • PWA Tracker",
+  "short_name": "Treino",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1220",
+  "theme_color": "#0f1220",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOTIiIGhlaWdodD0iMTkyIiB2aWV3Qm94PSIwIDAgMjU2IDI1NiI+PHJlY3Qgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiIHJ4PSI0MCIgZmlsbD0iI0ZGN0Q2NSIvPjxwYXRoIGQ9Ik0xODIgMTI4YzAgMjkuOC0yNC4yIDU0LTU0IDU0cy01NC0yNC4yLTU0LTU0IDI0LjItNTQgNTQtNTRzNTQgMjQuMiA1NCA1NHoiIGZpbGw9IiM1RTgzRkYiLz48cmVjdCB4PSI5OCIgeT0iMTA2IiB3aWR0aD0iNjAiIGhlaWdodD0iNDQiIHJ4PSIxMiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
